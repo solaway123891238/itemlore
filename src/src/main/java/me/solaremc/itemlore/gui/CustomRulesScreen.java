@@ -1,0 +1,156 @@
+package me.solaremc.itemlore.gui;
+
+import com.google.gson.JsonObject;
+import java.util.List;
+import me.solaremc.itemlore.LoreTextures;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
+import net.minecraft.world.item.ItemStack;
+
+/** Lists your own rules and has a small form to make a new one. */
+public class CustomRulesScreen extends Screen {
+   private final Screen parent;
+   private final Ui ui = new Ui();
+   private boolean creating;
+   private int left, top, w, h, scroll, pick;
+   private String item = "*", name = "", lore = "", message = "";
+
+   public CustomRulesScreen(Screen parent) {
+      super(Component.literal("My Rules"));
+      this.parent = parent;
+   }
+
+   protected void init() {
+      this.w = Math.min(420, this.width - 16);
+      this.h = Math.min(240, this.height - 16);
+      this.left = (this.width - this.w) / 2;
+      this.top = (this.height - this.h) / 2;
+      if (this.creating) {
+         box(46, "Item", this.item, t -> this.item = t);
+         box(72, "Name contains", this.name, t -> this.name = t);
+         box(98, "Lore contains", this.lore, t -> this.lore = t);
+      }
+   }
+
+   private void box(int y, String label, String value, java.util.function.Consumer<String> set) {
+      EditBox box = new EditBox(this.font, this.left + 100, this.top + y, this.w - 112, 20, Component.literal(label));
+      box.setMaxLength(200);
+      box.setValue(value);
+      box.setResponder(set);
+      this.addRenderableWidget(box);
+   }
+
+   private void mode(boolean create) {
+      this.creating = create;
+      this.message = "";
+      this.rebuildWidgets();
+   }
+
+   private void fromHand() {
+      ItemStack stack = this.minecraft.player == null ? ItemStack.EMPTY : this.minecraft.player.getMainHandItem();
+      if (stack.isEmpty()) {
+         this.message = "Hold an item first";
+         return;
+      }
+      this.item = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+      this.name = LoreTextures.nameText(stack);
+      this.lore = LoreTextures.loreText(stack).lines().filter(l -> !l.isBlank()).findFirst().orElse("");
+      this.message = "";
+      this.rebuildWidgets();
+   }
+
+   private void save(List<String> textures) {
+      if (textures.isEmpty()) {
+         this.message = "Add a PNG to the folder first";
+      } else if (this.name.isBlank() && this.lore.isBlank()) {
+         this.message = "Fill in a name or lore to match";
+      } else {
+         try {
+            CustomPack.add(this.item, this.name, this.lore, textures.get(this.pick % textures.size()));
+            mode(false);
+            CustomPack.apply();
+         } catch (Exception e) {
+            this.message = "Could not save: " + e.getMessage();
+         }
+      }
+   }
+
+   private void delete(String id) {
+      try {
+         CustomPack.remove(id);
+         CustomPack.apply();
+      } catch (Exception e) {
+         this.message = "Could not delete: " + e.getMessage();
+      }
+   }
+
+   private static String field(JsonObject o, String key) {
+      return o.has(key) ? o.get(key).getAsString() : "";
+   }
+
+   public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+      this.ui.begin(g, this.font, mouseX, mouseY);
+      this.ui.round(this.left, this.top, this.w, this.h, Ui.BG);
+      this.ui.text(this.creating ? "New rule" : "My rules", this.left + 12, this.top + 12, Ui.TEXT);
+      this.ui.divider(this.left + 12, this.top + 30, this.w - 24);
+      this.ui.button(this.left + this.w - 34, this.top + 6, 22, "x", false,
+         () -> { if (this.creating) mode(false); else onClose(); });
+      int bottom = this.top + this.h - 30, half = (this.w - 30) / 2;
+
+      if (this.creating) {
+         List<String> textures = CustomPack.textures();
+         this.ui.text("Item", this.left + 12, this.top + 52, Ui.TEXT);
+         this.ui.text("Name has", this.left + 12, this.top + 78, Ui.TEXT);
+         this.ui.text("Lore has", this.left + 12, this.top + 104, Ui.TEXT);
+         String chosen = textures.isEmpty() ? "No PNG files yet" : textures.get(this.pick % textures.size());
+         this.ui.button(this.left + 12, this.top + 126, this.w - 24,
+            this.font.plainSubstrByWidth("Texture: " + chosen, this.w - 40), false, () -> this.pick++);
+         this.ui.button(this.left + 12, this.top + 150, half, "Use held item", false, this::fromHand);
+         this.ui.button(this.left + 18 + half, this.top + 150, half, "Open folder", false,
+            () -> Util.getPlatform().openPath(CustomPack.TEXTURES));
+         this.ui.button(this.left + 12, bottom, this.w - 24, "Save rule", true, () -> save(textures));
+         this.ui.text(this.message, this.left + 12, bottom - 14, Ui.DIM);
+      } else {
+         try {
+            List<JsonObject> rules = CustomPack.rules();
+            int visible = Math.max(1, (this.h - 82) / 32);
+            this.scroll = Math.max(0, Math.min(this.scroll, rules.size() - visible));
+            for (int i = 0; i < visible && this.scroll + i < rules.size(); i++) {
+               JsonObject r = rules.get(this.scroll + i);
+               int y = this.top + 38 + i * 32;
+               this.ui.round(this.left + 12, y, this.w - 24, 28, Ui.CARD);
+               String match = (field(r, "name_contains") + " " + field(r, "lore_contains")).trim();
+               this.ui.text(this.font.plainSubstrByWidth(match, this.w - 70), this.left + 20, y + 5, Ui.TEXT);
+               this.ui.text(this.font.plainSubstrByWidth(field(r, "item") + " > " + field(r, "texture"), this.w - 70),
+                  this.left + 20, y + 16, Ui.DIM);
+               this.ui.button(this.left + this.w - 40, y + 4, 22, "x", false, () -> delete(field(r, "id")));
+            }
+            if (rules.isEmpty()) this.ui.text("No rules yet", this.left + 14, this.top + 44, Ui.DIM);
+         } catch (Exception e) {
+            this.message = e.getMessage();
+         }
+         this.ui.button(this.left + 12, bottom, this.w - 24, "+ New rule", false, () -> mode(true));
+         this.ui.text(this.message, this.left + 12, bottom - 14, Ui.DIM);
+      }
+      super.extractRenderState(g, mouseX, mouseY, delta);
+   }
+
+   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+      if (event.button() == 0 && this.ui.press(event.x(), event.y())) return true;
+      return super.mouseClicked(event, doubleClick);
+   }
+
+   public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+      this.scroll -= (int) Math.signum(scrollY);
+      return true;
+   }
+
+   public void onClose() {
+      this.minecraft.setScreenAndShow(this.parent);
+   }
+}

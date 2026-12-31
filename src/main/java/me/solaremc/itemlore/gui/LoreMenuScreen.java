@@ -100,6 +100,8 @@ public class LoreMenuScreen extends Screen {
       this.ui.button(this.left + this.w - 30, this.top + 6, 22, "x", false, this::onClose);
       this.ui.button(this.left + this.w - 104, this.top + 6, 70, "Inspector", false,
          () -> this.minecraft.setScreenAndShow(new LoreInspectorScreen(this)));
+      this.ui.button(this.left + this.w - 184, this.top + 6, 76, "Rules", true,
+         () -> this.minecraft.setScreenAndShow(new CustomRulesScreen(this)));
       int tabWidth = (this.w - 24) / TABS.length;
       for (int i = 0; i < TABS.length; i++) {
          int index = i;

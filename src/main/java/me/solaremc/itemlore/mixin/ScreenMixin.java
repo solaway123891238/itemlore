@@ -1,6 +1,5 @@
 package me.solaremc.itemlore.mixin;
 
-import me.solaremc.itemlore.gui.PauseButton;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Renderable;
@@ -29,11 +28,5 @@ public abstract class ScreenMixin {
          this.addRenderableWidget(title);
       }
       me.solaremc.itemlore.gui.TitleButtons.draw(self, g);
-      Button b = PauseButton.create(self);
-      if (b != null) {
-         this.addRenderableWidget(b);
-      }
-
-      PauseButton.drawIcon(self, g);
    }
 }

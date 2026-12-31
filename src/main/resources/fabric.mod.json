@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "itemlore",
+  "version": "${version}",
+  "name": "ItemLore",
+  "description": "Change item and worn-armor textures based on an item's lore, using a resource pack.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["me.solaremc.itemlore.Itemlore"]
+  },
+  "mixins": ["itemlore.mixins.json"],
+  "depends": { "fabricloader": ">=0.19.3", "minecraft": "~26.2", "java": ">=25" }
+}

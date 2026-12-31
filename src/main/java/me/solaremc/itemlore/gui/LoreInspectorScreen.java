@@ -67,6 +67,8 @@ public class LoreInspectorScreen extends Screen {
          LoreTextures.reload();
          this.refreshStack();
       }).bounds(right + 135, 10, 90, 20).build());
+      this.addRenderableWidget(Button.builder(Component.literal("+ New rule"),
+         b -> this.minecraft.setScreenAndShow(CustomRulesScreen.forItem(this, this.stack))).bounds(75, 10, 80, 20).build());
       this.refreshStack();
    }
 

@@ -25,6 +25,14 @@ public class CustomRulesScreen extends Screen {
       this.parent = parent;
    }
 
+   /** Opens straight on the new rule form, filled in from an item. */
+   static CustomRulesScreen forItem(Screen parent, ItemStack stack) {
+      CustomRulesScreen screen = new CustomRulesScreen(parent);
+      screen.creating = true;
+      screen.fill(stack);
+      return screen;
+   }
+
    protected void init() {
       this.w = Math.min(420, this.width - 16);
       this.h = Math.min(240, this.height - 16);
@@ -57,11 +65,16 @@ public class CustomRulesScreen extends Screen {
          this.message = "Hold an item first";
          return;
       }
+      fill(stack);
+      this.rebuildWidgets();
+   }
+
+   private void fill(ItemStack stack) {
+      if (stack.isEmpty()) return;
       this.item = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
       this.name = LoreTextures.nameText(stack);
       this.lore = LoreTextures.loreText(stack).lines().filter(l -> !l.isBlank()).findFirst().orElse("");
       this.message = "";
-      this.rebuildWidgets();
    }
 
    private void save(List<String> textures) {

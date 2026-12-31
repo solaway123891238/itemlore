@@ -40,16 +40,15 @@ public final class RuleUi {
    }
 
    public static void drawSwitch(GuiGraphicsExtractor g, Font font, int cx, int cy, boolean on, boolean hover) {
-      int w = 32;
-      int h = 14;
-      int x = cx - w / 2;
-      int y = cy - h / 2;
-      g.fill(x - 1, y - 1, x + w + 1, y + h + 1, -16777216);
-      g.fill(x, y, x + w, y + h, on ? -13722050 : -8770773);
-      int kx = on ? x + w - 12 : x + 2;
-      g.fill(kx, y + 2, kx + 10, y + h - 2, hover ? -1 : -3092272);
-      String label = on ? "ON" : "OFF";
-      g.text(font, label, cx - font.width(label) / 2, y + h + 3, on ? -11141291 : -43691);
+      int x = cx - 17;
+      g.fill(x, cy - 8, x + 34, cy + 8, on ? 0xC0223054 : 0xC01B1C21);
+      int edge = on || hover ? 0xFF4A6BC0 : 0xFF3A3D45;
+      g.fill(x, cy - 8, x + 34, cy - 7, edge);
+      g.fill(x, cy + 7, x + 34, cy + 8, edge);
+      g.fill(x, cy - 7, x + 1, cy + 7, edge);
+      g.fill(x + 33, cy - 7, x + 34, cy + 7, edge);
+      String label = Ui.small(on ? "on" : "off");
+      g.text(font, label, cx - font.width(label) / 2, cy - 4, on ? 0xFF86A8F0 : 0xFF9A9DA8);
    }
 
    public static boolean hitSwitch(int cx, int cy, double mx, double my) {

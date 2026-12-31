@@ -21,6 +21,11 @@ public class LoreRulesScreen extends Screen {
    private String query = "";
    private int scroll = 0;
    private EditBox search;
+   private final Ui ui = new Ui();
+
+   private static String pretty(String id) {
+      return id.substring(Math.max(id.lastIndexOf('/'), id.lastIndexOf(':')) + 1).replace('_', ' ');
+   }
 
    public LoreRulesScreen(Screen parent, String pack) {
       super(Component.literal("ItemLore Rules"));
@@ -96,53 +101,19 @@ public class LoreRulesScreen extends Screen {
 
    protected void init() {
       RulePreview.clear();
-      int x = this.listX();
-      int w = this.listW();
-      List<LoreTextures.Rule> all = this.inPack();
-      RuleUi.Cat[] cats = RuleUi.Cat.values();
-      int gap = 4;
-      int tabW = (w - gap * (cats.length - 1)) / cats.length;
-
-      for (int i = 0; i < cats.length; i++) {
-         RuleUi.Cat c = cats[i];
-         int count = 0;
-
-         for (LoreTextures.Rule r : all) {
-            if (c == RuleUi.Cat.ALL || RuleUi.category(r) == c) {
-               count++;
-            }
-         }
-
-         Component label = Component.literal(c.label + " (" + count + ")");
-         if (c == this.cat) {
-            label = Component.literal(c.label + " (" + count + ")").withStyle(ChatFormatting.YELLOW);
-         }
-
-         this.addRenderableWidget(Button.builder(label, b -> {
-            this.cat = c;
-            this.scroll = 0;
-            this.rebuildWidgets();
-         }).bounds(x + i * (tabW + gap), 22, tabW, 20).build());
-      }
-
-      this.search = new EditBox(this.font, x, 46, w - 140, 18, Component.literal("Search"));
+      this.search = new EditBox(this.font, this.listX() + 6, 51, this.listW() - 152, 12, Component.literal("Search"));
+      this.search.setBordered(false);
+      this.search.setHint(Component.literal("Search rules..."));
       this.search.setValue(this.query);
       this.search.setResponder(s -> {
          this.query = s.toLowerCase(Locale.ROOT).trim();
          this.scroll = 0;
       });
       this.addRenderableWidget(this.search);
-      this.addRenderableWidget(
-         Button.builder(Component.literal("Enable shown"), b -> LoreConfig.setAll(ids(this.visible()), true)).bounds(x + w - 134, 45, 66, 20).build()
-      );
-      this.addRenderableWidget(
-         Button.builder(Component.literal("Disable shown"), b -> LoreConfig.setAll(ids(this.visible()), false)).bounds(x + w - 66, 45, 66, 20).build()
-      );
-      this.addRenderableWidget(Button.builder(Component.literal("Back"), b -> this.onClose()).bounds(this.width / 2 - 50, this.height - 28, 100, 20).build());
    }
 
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-      if (super.mouseClicked(event, doubleClick)) {
+      if (this.ui.press(event.x(), event.y()) || super.mouseClicked(event, doubleClick)) {
          return true;
       } else {
          double mx = event.x();
@@ -174,16 +145,34 @@ public class LoreRulesScreen extends Screen {
    }
 
    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-      super.extractRenderState(g, mouseX, mouseY, delta);
-      g.centeredText(this.font, Component.literal("ItemLore Rules - " + RuleUi.packName(this.pack)), this.width / 2, 8, -1);
       int x = this.listX();
       int y = this.listY();
       int w = this.listW();
       int h = this.listH();
-      g.fill(x, y, x + w, y + h, -1442840576);
+      this.ui.begin(g, this.font, mouseX, mouseY);
+      this.ui.round(x - 6, 2, w + 12, this.height - 4, Ui.BG);
+      this.ui.text("Rules - " + RuleUi.packName(this.pack), x + 2, 9, Ui.TEXT);
+      this.ui.button(x + w - 50, 3, 50, "Back", false, this::onClose);
+
+      List<LoreTextures.Rule> all = this.inPack();
+      RuleUi.Cat[] cats = RuleUi.Cat.values();
+      int tabW = (w - 4 * (cats.length - 1)) / cats.length;
+      for (int i = 0; i < cats.length; i++) {
+         RuleUi.Cat c = cats[i];
+         long count = all.stream().filter(r -> c == RuleUi.Cat.ALL || RuleUi.category(r) == c).count();
+         this.ui.button(x + i * (tabW + 4), 25, tabW, c.label + " " + count, c == this.cat, () -> {
+            this.cat = c;
+            this.scroll = 0;
+         });
+      }
+      this.ui.round(x, 45, w - 140, 20, Ui.CARD);
+      this.ui.button(x + w - 136, 45, 66, "All on", false, () -> LoreConfig.setAll(ids(this.visible()), true));
+      this.ui.button(x + w - 66, 45, 66, "All off", false, () -> LoreConfig.setAll(ids(this.visible()), false));
+      super.extractRenderState(g, mouseX, mouseY, delta);
+
       List<LoreTextures.Rule> rows = this.visible();
       if (rows.isEmpty()) {
-         g.centeredText(this.font, Component.literal("No rules match."), this.width / 2, y + 20, -43691);
+         this.ui.text("No rules match.", x + 8, y + 12, Ui.DIM);
       } else {
          int total = rows.size() * 44;
          this.scroll = Math.max(0, Math.min(Math.max(0, total - h), this.scroll));
@@ -196,21 +185,16 @@ public class LoreRulesScreen extends Screen {
                boolean on = LoreConfig.enabled(r.id());
                boolean hover = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 44;
                boolean hoverSwitch = RuleUi.hitSwitch(this.switchX(), ry + 22 - 6, mouseX, mouseY);
-               int bg = on ? 1075859488 : 1078992928;
-               g.fill(x + 1, ry + 1, x + w - 1, ry + 44 - 1, hover ? bg | 805306368 : bg);
-               RuleUi.drawDividers(g, x, w, ry);
+               this.ui.round(x, ry + 2, w - 5, 40, hover ? Ui.HOVER : Ui.CARD);
                boolean fullyVisible = ry >= y && ry + 44 <= y + h;
                RuleUi.drawPreview(g, this.font, r, x, ry, mouseX, mouseY, fullyVisible);
                int tx = x + 98 + 6;
                int tw = w - 98 - 62 - 12;
-               g.text(this.font, this.font.plainSubstrByWidth(r.id(), tw), tx, ry + 5, on ? -1 : -7829368);
-               String need = "item="
-                  + r.itemGlob()
-                  + (r.lore().isEmpty() ? "" : "  lore~\"" + r.lore() + "\"")
-                  + (r.name().isEmpty() ? "" : "  name~\"" + r.name() + "\"");
-               g.text(this.font, this.font.plainSubstrByWidth(need, tw), tx, ry + 17, -5592406);
-               String out = (r.model() == null ? "" : "model -> " + r.model() + "  ") + (r.armor() == null ? "" : "armor -> " + r.armor());
-               g.text(this.font, this.font.plainSubstrByWidth(out, tw), tx, ry + 29, -7829249);
+               this.ui.text(this.font.plainSubstrByWidth(pretty(r.id()), tw), tx, ry + 10, on ? Ui.TEXT : Ui.DIM);
+               String need = pretty(r.itemGlob())
+                  + (r.lore().isEmpty() ? "" : "  -  lore: " + r.lore())
+                  + (r.name().isEmpty() ? "" : "  -  name: " + r.name());
+               this.ui.text(this.font.plainSubstrByWidth(need, tw), tx, ry + 25, Ui.DIM);
                RuleUi.drawSwitch(g, this.font, this.switchX(), ry + 22 - 6, on, hoverSwitch);
             }
          }

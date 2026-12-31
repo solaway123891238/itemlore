@@ -35,10 +35,9 @@ public class LoreMenuScreen extends Screen {
       this.h = Math.min(300, this.height - 16);
       this.left = (this.width - this.w) / 2;
       this.top = (this.height - this.h) / 2;
-      if (this.tab == 1 || this.tab == 3) {
-         if (this.tab == 3 && this.typed.isEmpty()) this.typed = Updater.repo();
+      if (this.tab == 1) {
          EditBox box = new EditBox(this.font, this.left + 12, this.top + 58, this.w - 92, 20,
-            Component.literal(this.tab == 1 ? "Server address" : "owner/repo"));
+            Component.literal("Server address"));
          box.setMaxLength(100);
          box.setValue(this.typed);
          box.setResponder(text -> this.typed = text);
@@ -96,7 +95,8 @@ public class LoreMenuScreen extends Screen {
    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
       this.ui.begin(g, this.font, mouseX, mouseY);
       this.ui.round(this.left, this.top, this.w, this.h, Ui.BG);
-      this.ui.text("ItemLore", this.left + 12, this.top + 12, Ui.TEXT);
+      this.ui.text("ITEMLORE", this.left + 12, this.top + 12, Ui.TEXT);
+      this.ui.divider(this.left + 12, this.top + 27, this.w - 24);
       this.ui.button(this.left + this.w - 30, this.top + 6, 22, "x", false, this::onClose);
       this.ui.button(this.left + this.w - 104, this.top + 6, 70, "Inspector", false,
          () -> this.minecraft.setScreenAndShow(new LoreInspectorScreen(this)));
@@ -129,10 +129,9 @@ public class LoreMenuScreen extends Screen {
             () -> LoreConfig.setAll(ids, allOff), null));
          this.ui.button(this.left + 12, listTop + 68, this.w - 24, "Reload rules from packs", false, () -> LoreTextures.reload());
       } else if (this.tab == 3) {
-         this.ui.button(this.left + this.w - 74, this.top + 58, 62, "Check", true, () -> Updater.check(this.typed));
-         this.ui.text(this.font.plainSubstrByWidth(Updater.status(), this.w - 28), this.left + 14, this.top + 88, Ui.DIM);
-         this.ui.text("Auto update on startup", this.left + 14, this.top + 112, Ui.TEXT);
-         this.ui.toggle(this.left + this.w - 40, this.top + 110, Updater.auto(), () -> Updater.setAuto(!Updater.auto()));
+         this.ui.text("Version " + Updater.version(), this.left + 14, listTop + 6, Ui.TEXT);
+         this.ui.text(this.font.plainSubstrByWidth(Updater.status(), this.w - 28), this.left + 14, listTop + 22, Ui.DIM);
+         this.ui.button(this.left + 12, listTop + 40, this.w - 24, "Update", Updater.available(), Updater::press);
       } else {
          List<Row> list = rows();
          int visible = Math.max(1, (this.top + this.h - 16 - listTop) / 32);

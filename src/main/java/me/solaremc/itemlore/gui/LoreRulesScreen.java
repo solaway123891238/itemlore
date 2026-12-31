@@ -22,6 +22,25 @@ public class LoreRulesScreen extends Screen {
    private int scroll = 0;
    private EditBox search;
    private final Ui ui = new Ui();
+   private boolean dragging;
+
+   private void drag(double mouseY) {
+      int max = Math.max(0, this.visible().size() * 44 - this.listH());
+      int thumb = Math.max(16, this.listH() * this.listH() / Math.max(1, this.visible().size() * 44));
+      double at = (mouseY - this.listY() - thumb / 2.0) / Math.max(1, this.listH() - thumb);
+      this.scroll = (int) Math.max(0, Math.min(max, at * max));
+   }
+
+   public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+      if (!this.dragging) return super.mouseDragged(event, dx, dy);
+      drag(event.y());
+      return true;
+   }
+
+   public boolean mouseReleased(MouseButtonEvent event) {
+      this.dragging = false;
+      return super.mouseReleased(event);
+   }
 
    private static String pretty(String id) {
       return id.substring(Math.max(id.lastIndexOf('/'), id.lastIndexOf(':')) + 1).replace('_', ' ');
@@ -42,11 +61,11 @@ public class LoreRulesScreen extends Screen {
    }
 
    private int listY() {
-      return 70;
+      return 78;
    }
 
    private int listH() {
-      return this.height - 70 - 34;
+      return this.height - 78 - 10;
    }
 
    private int switchX() {
@@ -101,7 +120,7 @@ public class LoreRulesScreen extends Screen {
 
    protected void init() {
       RulePreview.clear();
-      this.search = new EditBox(this.font, this.listX() + 6, 51, this.listW() - 152, 12, Component.literal("Search"));
+      this.search = new EditBox(this.font, this.listX() + 6, 57, this.listW() - 152, 12, Component.literal("Search"));
       this.search.setBordered(false);
       this.search.setHint(Component.literal("Search rules..."));
       this.search.setValue(this.query);
@@ -113,6 +132,12 @@ public class LoreRulesScreen extends Screen {
    }
 
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+      if (event.x() >= this.listX() + this.listW() - 8 && event.x() <= this.listX() + this.listW() + 2
+            && event.y() >= this.listY() && event.y() < this.listY() + this.listH()) {
+         this.dragging = true;
+         drag(event.y());
+         return true;
+      }
       if (this.ui.press(event.x(), event.y()) || super.mouseClicked(event, doubleClick)) {
          return true;
       } else {
@@ -153,6 +178,8 @@ public class LoreRulesScreen extends Screen {
       this.ui.round(x - 6, 2, w + 12, this.height - 4, Ui.BG);
       this.ui.text("Rules - " + RuleUi.packName(this.pack), x + 2, 9, Ui.TEXT);
       this.ui.button(x + w - 50, 3, 50, "Back", false, this::onClose);
+      this.ui.button(x + w - 134, 3, 80, "+ New rule", true,
+         () -> this.minecraft.setScreenAndShow(CustomRulesScreen.forItem(this, net.minecraft.world.item.ItemStack.EMPTY)));
 
       List<LoreTextures.Rule> all = this.inPack();
       RuleUi.Cat[] cats = RuleUi.Cat.values();
@@ -165,9 +192,9 @@ public class LoreRulesScreen extends Screen {
             this.scroll = 0;
          });
       }
-      this.ui.round(x, 45, w - 140, 20, Ui.CARD);
-      this.ui.button(x + w - 136, 45, 66, "All on", false, () -> LoreConfig.setAll(ids(this.visible()), true));
-      this.ui.button(x + w - 66, 45, 66, "All off", false, () -> LoreConfig.setAll(ids(this.visible()), false));
+      this.ui.round(x, 51, w - 140, 20, Ui.CARD);
+      this.ui.button(x + w - 136, 51, 66, "All on", false, () -> LoreConfig.setAll(ids(this.visible()), true));
+      this.ui.button(x + w - 66, 51, 66, "All off", false, () -> LoreConfig.setAll(ids(this.visible()), false));
       super.extractRenderState(g, mouseX, mouseY, delta);
 
       List<LoreTextures.Rule> rows = this.visible();
@@ -185,9 +212,9 @@ public class LoreRulesScreen extends Screen {
                boolean on = LoreConfig.enabled(r.id());
                boolean hover = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 44;
                boolean hoverSwitch = RuleUi.hitSwitch(this.switchX(), ry + 22 - 6, mouseX, mouseY);
-               this.ui.round(x, ry + 2, w - 5, 40, hover ? Ui.HOVER : Ui.CARD);
+               this.ui.round(x, ry + 2, w - 10, 40, hover ? Ui.HOVER : Ui.CARD);
                boolean fullyVisible = ry >= y && ry + 44 <= y + h;
-               RuleUi.drawPreview(g, this.font, r, x, ry, mouseX, mouseY, fullyVisible);
+               if (this.minecraft.level != null) RuleUi.drawPreview(g, this.font, r, x, ry, mouseX, mouseY, fullyVisible);
                int tx = x + 98 + 6;
                int tw = w - 98 - 62 - 12;
                this.ui.text(this.font.plainSubstrByWidth(pretty(r.id()), tw), tx, ry + 10, on ? Ui.TEXT : Ui.DIM);
@@ -203,7 +230,8 @@ public class LoreRulesScreen extends Screen {
          if (total > h) {
             int thumbH = Math.max(16, h * h / total);
             int thumbY = y + (int)((long)(h - thumbH) * this.scroll / (total - h));
-            g.fill(x + w - 3, thumbY, x + w, thumbY + thumbH, -1996488705);
+            g.fill(x + w - 6, y, x + w, y + h, 0x80000000);
+            g.fill(x + w - 6, thumbY, x + w, thumbY + thumbH, this.dragging ? 0xFF86A8F0 : 0xFF4A6BC0);
          }
       }
    }

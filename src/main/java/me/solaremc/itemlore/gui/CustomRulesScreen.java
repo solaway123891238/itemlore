@@ -1,6 +1,10 @@
 package me.solaremc.itemlore.gui;
 
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import java.util.List;
 import me.solaremc.itemlore.LoreTextures;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,6 +35,23 @@ public class CustomRulesScreen extends Screen {
       screen.creating = true;
       screen.fill(stack);
       return screen;
+   }
+
+   private String shown = "";
+   private boolean previewOk;
+   private static final Identifier PREVIEW = Identifier.fromNamespaceAndPath("itemlore", "preview");
+
+   private void preview(GuiGraphicsExtractor g, String png, int x, int y) {
+      if (!png.equals(this.shown)) {
+         this.shown = png;
+         try (java.io.InputStream in = java.nio.file.Files.newInputStream(CustomPack.TEXTURES.resolve(png))) {
+            this.minecraft.getTextureManager().register(PREVIEW, new DynamicTexture(() -> "itemlore preview", NativeImage.read(in)));
+            this.previewOk = true;
+         } catch (Exception e) {
+            this.previewOk = false;
+         }
+      }
+      if (this.previewOk) g.blit(RenderPipelines.GUI_TEXTURED, PREVIEW, x, y, 0.0F, 0.0F, 24, 24, 24, 24);
    }
 
    protected void init() {
@@ -121,10 +142,12 @@ public class CustomRulesScreen extends Screen {
          this.ui.text("Name has", this.left + 12, this.top + 78, Ui.TEXT);
          this.ui.text("Lore has", this.left + 12, this.top + 104, Ui.TEXT);
          String chosen = textures.isEmpty() ? "No PNG files yet" : textures.get(this.pick % textures.size());
-         this.ui.button(this.left + 12, this.top + 126, this.w - 24,
-            this.font.plainSubstrByWidth("Texture: " + chosen, this.w - 40), false, () -> this.pick++);
-         this.ui.button(this.left + 12, this.top + 150, half, "Use held item", false, this::fromHand);
-         this.ui.button(this.left + 18 + half, this.top + 150, half, "Open folder", false,
+         this.ui.round(this.left + 12, this.top + 122, 28, 28, Ui.CARD);
+         if (!textures.isEmpty()) preview(g, chosen, this.left + 14, this.top + 124);
+         this.ui.button(this.left + 46, this.top + 126, this.w - 58,
+            this.font.plainSubstrByWidth("Texture: " + chosen, this.w - 74), false, () -> this.pick++);
+         this.ui.button(this.left + 12, this.top + 154, half, "Use held item", false, this::fromHand);
+         this.ui.button(this.left + 18 + half, this.top + 154, half, "Open folder", false,
             () -> Util.getPlatform().openPath(CustomPack.TEXTURES));
          this.ui.button(this.left + 12, bottom, this.w - 24, "Save rule", true, () -> save(textures));
          this.ui.text(this.message, this.left + 12, bottom - 14, Ui.DIM);

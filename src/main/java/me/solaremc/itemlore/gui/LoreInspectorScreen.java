@@ -6,7 +6,6 @@ import me.solaremc.itemlore.LoreConfig;
 import me.solaremc.itemlore.LoreTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -28,52 +27,45 @@ public class LoreInspectorScreen extends Screen {
    private ItemStack stack = ItemStack.EMPTY;
    private List<LoreTextures.Check> rows = List.of();
    private ArmorStand stand;
+   private final Ui ui = new Ui();
+   private boolean dragging;
 
    public LoreInspectorScreen(Screen parent) {
       super(Component.literal("ItemLore Inspector"));
       this.parent = parent;
    }
 
+   private int panelW() {
+      return Math.min(640, this.width - 20);
+   }
+
    private int listX() {
-      return 10;
+      return (this.width - this.panelW()) / 2;
    }
 
    private int listW() {
-      return this.width / 2 - 20;
+      return (this.panelW() - 8) / 2;
    }
 
    private int listY() {
-      return 52;
+      return 64;
    }
 
    private int listH() {
-      return this.height - 52 - 10;
+      return this.height - 64 - 10;
    }
 
    private int switchX() {
-      return this.listX() + this.listW() - 31;
+      return this.listX() + this.listW() - 37;
    }
 
    protected void init() {
       RulePreview.clear();
-      int right = this.width / 2 + 5;
-      this.addRenderableWidget(Button.builder(Component.literal("Back"), b -> this.onClose()).bounds(10, 10, 60, 20).build());
-      this.addRenderableWidget(Button.builder(this.slotLabel(), b -> {
-         this.slotIdx = (this.slotIdx + 1) % SLOTS.length;
-         b.setMessage(this.slotLabel());
-         this.refreshStack();
-      }).bounds(right, 10, 130, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Reload rules"), b -> {
-         LoreTextures.reload();
-         this.refreshStack();
-      }).bounds(right + 135, 10, 90, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("+ New rule"),
-         b -> this.minecraft.setScreenAndShow(CustomRulesScreen.forItem(this, this.stack))).bounds(75, 10, 80, 20).build());
       this.refreshStack();
    }
 
-   private Component slotLabel() {
-      return Component.literal("Inspect: " + SLOTS[this.slotIdx].getName());
+   private static String pretty(String id) {
+      return id.substring(Math.max(id.lastIndexOf('/'), id.lastIndexOf(':')) + 1).replace('_', ' ');
    }
 
    private void refreshStack() {
@@ -91,41 +83,81 @@ public class LoreInspectorScreen extends Screen {
    }
 
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-      if (super.mouseClicked(event, doubleClick)) {
+      double mx = event.x();
+      double my = event.y();
+      boolean inList = my >= this.listY() && my < this.listY() + this.listH();
+      if (event.button() == 0 && inList && this.rows.size() * ROW_H > this.listH()
+            && mx >= this.listX() + this.listW() - 8 && mx < this.listX() + this.listW() + 2) {
+         this.dragging = true;
+         this.drag(my);
          return true;
-      } else {
-         double mx = event.x();
-         double my = event.y();
-         if (!(mx < this.listX()) && !(mx >= this.listX() + this.listW()) && !(my < this.listY()) && !(my >= this.listY() + this.listH())) {
-            int idx = (int)((my - this.listY() + this.scroll) / 44.0);
-            if (idx >= 0 && idx < this.rows.size()) {
-               int ry = this.listY() + idx * 44 - this.scroll;
-               if (RuleUi.hitSwitch(this.switchX(), ry + 22 - 6, mx, my)) {
-                  String id = this.rows.get(idx).rule().id();
-                  LoreConfig.set(id, !LoreConfig.enabled(id));
-               }
-
-               return true;
-            } else {
-               return false;
+      }
+      if (event.button() == 0 && this.ui.press(mx, my)) return true;
+      if (inList && mx >= this.listX() && mx < this.listX() + this.listW()) {
+         int idx = (int)((my - this.listY() + this.scroll) / ROW_H);
+         if (idx >= 0 && idx < this.rows.size()) {
+            int ry = this.listY() + idx * ROW_H - this.scroll;
+            if (RuleUi.hitSwitch(this.switchX(), ry + 16, mx, my)) {
+               String id = this.rows.get(idx).rule().id();
+               LoreConfig.set(id, !LoreConfig.enabled(id));
             }
-         } else {
-            return false;
+            return true;
          }
       }
+      return super.mouseClicked(event, doubleClick);
+   }
+
+   private void drag(double mouseY) {
+      int total = this.rows.size() * ROW_H;
+      int max = Math.max(0, total - this.listH());
+      int thumb = Math.max(16, this.listH() * this.listH() / Math.max(1, total));
+      double at = (mouseY - this.listY() - thumb / 2.0) / Math.max(1, this.listH() - thumb);
+      this.scroll = (int) Math.max(0, Math.min(max, at * max));
+   }
+
+   public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+      if (!this.dragging) return super.mouseDragged(event, dx, dy);
+      this.drag(event.y());
+      return true;
+   }
+
+   public boolean mouseReleased(MouseButtonEvent event) {
+      this.dragging = false;
+      return super.mouseReleased(event);
    }
 
    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-      int max = Math.max(0, this.rows.size() * 44 - this.listH());
+      int max = Math.max(0, this.rows.size() * ROW_H - this.listH());
       this.scroll = Math.max(0, Math.min(max, this.scroll - (int)(sy * 18.0)));
       return true;
    }
 
    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+      int x = this.listX();
+      int w = this.panelW();
+      int half = this.listW();
+      int right = x + half + 8;
+      this.ui.begin(g, this.font, mouseX, mouseY);
+      this.ui.round(x - 6, 2, w + 12, this.height - 4, Ui.BG);
+      this.ui.text("Inspector", x + 2, 9, Ui.TEXT);
+      this.ui.button(x + w - 50, 3, 50, "Back", false, this::onClose);
+      this.ui.button(x + w - 134, 3, 80, "+ New rule", true,
+         () -> this.minecraft.setScreenAndShow(CustomRulesScreen.forItem(this, this.stack)));
+      this.ui.button(x, 25, half, "Inspect: " + SLOTS[this.slotIdx].getName(), false, () -> {
+         this.slotIdx = (this.slotIdx + 1) % SLOTS.length;
+         this.refreshStack();
+      });
+      this.ui.button(right, 25, x + w - right, "Reload rules", false, () -> {
+         LoreTextures.reload();
+         this.refreshStack();
+      });
+      this.ui.text("Rules for this item " + this.rows.size(), x + 2, 51, Ui.TEXT);
+      this.ui.round(right, this.listY() + 2, x + w - right, this.listH() - 2, Ui.CARD);
       super.extractRenderState(g, mouseX, mouseY, delta);
-      g.text(this.font, "Rules that target this item (" + this.rows.size() + ")", this.listX(), 38, -171);
       this.renderRows(g, mouseX, mouseY);
-      this.renderDetails(g, mouseX, mouseY);
+      g.enableScissor(right, this.listY() + 2, x + w, this.listY() + this.listH());
+      this.renderDetails(g, mouseX, mouseY, right + 8, x + w - right - 16);
+      g.disableScissor();
    }
 
    private static String ok(boolean b) {
@@ -137,64 +169,53 @@ public class LoreInspectorScreen extends Screen {
       int y = this.listY();
       int w = this.listW();
       int h = this.listH();
-      g.fill(x, y, x + w, y + h, -1442840576);
       if (this.rows.isEmpty()) {
-         g.text(this.font, this.stack.isEmpty() ? "Nothing in this slot." : "No rules target this item.", x + 6, y + 6, -7829368);
-      } else {
-         int total = this.rows.size() * 44;
-         this.scroll = Math.max(0, Math.min(Math.max(0, total - h), this.scroll));
-         g.enableScissor(x, y, x + w, y + h);
-
-         for (int i = 0; i < this.rows.size(); i++) {
-            LoreTextures.Check c = this.rows.get(i);
-            LoreTextures.Rule r = c.rule();
-            int ry = y + i * 44 - this.scroll;
-            if (ry + 44 >= y && ry <= y + h) {
-               boolean on = LoreConfig.enabled(r.id());
-               boolean hover = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 44;
-               boolean hoverSwitch = RuleUi.hitSwitch(this.switchX(), ry + 22 - 6, mouseX, mouseY);
-               int bg = !on ? 1078992928 : (c.matches() ? 1079005216 : 1075859488);
-               g.fill(x + 1, ry + 1, x + w - 1, ry + 44 - 1, hover ? bg | 805306368 : bg);
-               RuleUi.drawDividers(g, x, w, ry);
-               boolean fullyVisible = ry >= y && ry + 44 <= y + h;
-               RuleUi.drawPreview(g, this.font, r, x, ry, mouseX, mouseY, fullyVisible);
-               int tx = x + 98 + 6;
-               int tw = w - 98 - 62 - 12;
-               g.text(this.font, this.font.plainSubstrByWidth(r.id(), tw), tx, ry + 5, on ? -1 : -7829368);
-               g.text(this.font, this.font.plainSubstrByWidth("pack: " + RuleUi.packName(r.pack()), tw), tx, ry + 17, -7829249);
-               String res = "lore:"
-                  + ok(c.loreOk())
-                  + " name:"
-                  + ok(c.nameOk())
-                  + " model:"
-                  + (r.model() == null ? "-" : ok(c.modelExists()))
-                  + " armor:"
-                  + (r.armor() == null ? "-" : ok(c.armorExists()));
-               g.text(this.font, this.font.plainSubstrByWidth(res, tw), tx, ry + 29, c.matches() ? -171 : -8947849);
-               RuleUi.drawSwitch(g, this.font, this.switchX(), ry + 22 - 6, on, hoverSwitch);
-            }
-         }
-
-         g.disableScissor();
-         if (total > h) {
-            int thumbH = Math.max(16, h * h / total);
-            int thumbY = y + (int)((long)(h - thumbH) * this.scroll / (total - h));
-            g.fill(x + w - 3, thumbY, x + w, thumbY + thumbH, -1996488705);
-         }
+         this.ui.text(this.stack.isEmpty() ? "Nothing in this slot." : "No rules target this item.", x + 8, y + 12, Ui.DIM);
+         return;
+      }
+      int total = this.rows.size() * ROW_H;
+      this.scroll = Math.max(0, Math.min(Math.max(0, total - h), this.scroll));
+      g.enableScissor(x, y, x + w, y + h);
+      for (int i = 0; i < this.rows.size(); i++) {
+         LoreTextures.Check c = this.rows.get(i);
+         LoreTextures.Rule r = c.rule();
+         int ry = y + i * ROW_H - this.scroll;
+         if (ry + ROW_H < y || ry > y + h) continue;
+         boolean on = LoreConfig.enabled(r.id());
+         boolean hover = mouseX >= x && mouseX < x + w - 10 && mouseY >= ry && mouseY < ry + ROW_H;
+         boolean hoverSwitch = RuleUi.hitSwitch(this.switchX(), ry + 16, mouseX, mouseY);
+         this.ui.round(x, ry + 2, w - 10, 40, hover ? Ui.HOVER : Ui.CARD);
+         boolean fullyVisible = ry >= y && ry + ROW_H <= y + h;
+         RuleUi.drawPreview(g, this.font, r, x, ry, mouseX, mouseY, fullyVisible);
+         int tx = x + 98 + 6;
+         int tw = w - 98 - 62 - 12;
+         this.ui.text(this.font.plainSubstrByWidth(pretty(r.id()), tw), tx, ry + 7, on ? Ui.TEXT : Ui.DIM);
+         this.ui.text(this.font.plainSubstrByWidth("pack: " + RuleUi.packName(r.pack()), tw), tx, ry + 19, Ui.DIM);
+         String res = "lore:" + ok(c.loreOk())
+            + " name:" + ok(c.nameOk())
+            + " model:" + (r.model() == null ? "-" : ok(c.modelExists()))
+            + " armor:" + (r.armor() == null ? "-" : ok(c.armorExists()));
+         g.text(this.font, this.font.plainSubstrByWidth(res, tw), tx, ry + 31, c.matches() ? Ui.ON : Ui.DIM);
+         RuleUi.drawSwitch(g, this.font, this.switchX(), ry + 16, on, hoverSwitch);
+      }
+      g.disableScissor();
+      if (total > h) {
+         int thumbH = Math.max(16, h * h / total);
+         int thumbY = y + (int)((long)(h - thumbH) * this.scroll / (total - h));
+         g.fill(x + w - 6, y, x + w, y + h, 0x80000000);
+         g.fill(x + w - 6, thumbY, x + w, thumbY + thumbH, this.dragging ? 0xFF86A8F0 : 0xFF4A6BC0);
       }
    }
 
-   private void renderDetails(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-      int x = this.width / 2 + 5;
-      int y = 40;
-      int tw = this.width / 2 - 20;
+   private void renderDetails(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int tw) {
+      int y = this.listY() + 10;
       if (this.stack.isEmpty()) {
          g.text(this.font, "Nothing in this slot.", x, y, -1);
       } else {
          String name = LoreTextures.nameText(this.stack);
          g.text(this.font, this.font.plainSubstrByWidth("Name (as matched): " + (name.isEmpty() ? "(no custom name)" : name), tw), x, y, -1);
          y += 12;
-         g.text(this.font, "Lore (as matched):", x, y, -1);
+         this.ui.text("Lore (as matched):", x, y, Ui.TEXT);
          y += 11;
          String lore = LoreTextures.loreText(this.stack);
          if (lore.isEmpty()) {
@@ -238,15 +259,15 @@ public class LoreInspectorScreen extends Screen {
          y += 11;
          g.text(this.font, this.font.plainSubstrByWidth("  pack: " + (aRule == null ? "-" : RuleUi.packName(aRule.pack())), tw), x, y, -7829249);
          y += 16;
-         g.text(this.font, "Original", x, y, -1);
-         g.text(this.font, "With rules", x + 90, y, -1);
+         this.ui.text("Original", x, y, Ui.TEXT);
+         this.ui.text("With rules", x + 90, y, Ui.TEXT);
          y += 12;
          int iy = y;
          LoreTextures.withoutOverrides(() -> g.item(this.stack, x + 10, iy));
          g.item(this.stack, x + 100, iy);
          y += 26;
          if (this.stand != null) {
-            g.text(this.font, "Worn (entity model, rules applied)", x, y, -1);
+            this.ui.text("Worn (entity model, rules applied)", x, y, Ui.TEXT);
             y += 10;
             InventoryScreen.extractEntityInInventoryFollowsMouse(g, x, y, x + 160, this.height - 10, 45, 0.0625F, mouseX, mouseY, this.stand);
          }

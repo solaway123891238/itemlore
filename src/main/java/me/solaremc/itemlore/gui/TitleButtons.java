@@ -1,34 +1,59 @@
 package me.solaremc.itemlore.gui;
 
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 
-/** Settings and update notice in the bottom right of the title screen. */
+/** A square icon button in the title screen's icon row. */
 public final class TitleButtons {
-   private static Button settings, updates;
+   private static Button button;
 
    private TitleButtons() {
    }
 
-   /** Returns new buttons to add, or null if there is nothing to add. */
-   public static Button[] create(Screen screen) {
-      if (!(screen instanceof TitleScreen)) return null;
-      if (updates != null && screen.children().contains(updates)) {
-         updates.setMessage(label());
-         return null;
+   /** Returns the button to add, or null if there is nothing to add. */
+   public static Button create(Screen screen) {
+      if (!(screen instanceof TitleScreen) || button != null && screen.children().contains(button)) return null;
+      // Find the row with the most square buttons and go to the right end of it.
+      Map<Integer, int[]> rows = new HashMap<>();
+      for (GuiEventListener child : screen.children()) {
+         if (child instanceof AbstractWidget w && w.visible && w.getWidth() == 20 && w.getHeight() == 20) {
+            int[] row = rows.computeIfAbsent(w.getY(), k -> new int[2]);
+            row[0]++;
+            row[1] = Math.max(row[1], w.getX() + 24);
+         }
       }
-      int y = screen.height - 36;
-      settings = Button.builder(Component.literal("ItemLore"), b -> Minecraft.getInstance().setScreenAndShow(new LoreMenuScreen(screen)))
-         .bounds(screen.width - 168, y, 68, 20).build();
-      updates = Button.builder(label(), b -> Minecraft.getInstance().setScreenAndShow(new UpdatesScreen(screen)))
-         .bounds(screen.width - 96, y, 92, 20).build();
-      return new Button[] { settings, updates };
+      int x = screen.width / 2 + 104, y = screen.height / 4 + 132, most = 1;
+      for (Map.Entry<Integer, int[]> row : rows.entrySet()) {
+         if (row.getValue()[0] > most) {
+            most = row.getValue()[0];
+            x = row.getValue()[1];
+            y = row.getKey();
+         }
+      }
+      button = Button.builder(Component.empty(), b -> Minecraft.getInstance().setScreenAndShow(new LoreMenuScreen(screen)))
+         .bounds(x, y, 20, 20)
+         .tooltip(Tooltip.create(Component.literal("ItemLore")))
+         .build();
+      return button;
    }
 
-   private static Component label() {
-      return Component.literal(Updater.available() ? "§eNew update!" : "Updates");
+   /** The icon is drawn from rectangles, because items cannot be drawn before a world loads. */
+   public static void draw(Screen screen, GuiGraphicsExtractor g) {
+      if (button == null || !screen.children().contains(button)) return;
+      int x = button.getX(), y = button.getY();
+      g.fill(x + 4, y + 5, x + 12, y + 15, 0xFF9B7BFF);
+      g.fill(x + 12, y + 6, x + 14, y + 14, 0xFF9B7BFF);
+      g.fill(x + 14, y + 8, x + 16, y + 12, 0xFF9B7BFF);
+      g.fill(x + 6, y + 9, x + 8, y + 11, 0xFFFFFFFF);
+      if (Updater.available()) g.fill(x + 14, y + 1, x + 19, y + 6, 0xFFFF4444);
    }
 }

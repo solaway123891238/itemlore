@@ -24,10 +24,11 @@ public abstract class ScreenMixin {
    )
    private void itemlore$pauseButton(GuiGraphicsExtractor g, int mx, int my, float delta, CallbackInfo ci) {
       Screen self = (Screen)(Object)this;
-      Button[] title = me.solaremc.itemlore.gui.TitleButtons.create(self);
+      Button title = me.solaremc.itemlore.gui.TitleButtons.create(self);
       if (title != null) {
-         for (Button extra : title) this.addRenderableWidget(extra);
+         this.addRenderableWidget(title);
       }
+      me.solaremc.itemlore.gui.TitleButtons.draw(self, g);
       Button b = PauseButton.create(self);
       if (b != null) {
          this.addRenderableWidget(b);

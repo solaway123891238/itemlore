@@ -23,7 +23,7 @@ public abstract class ScreenMixin {
       at = {@At("TAIL")}
    )
    private void itemlore$pauseButton(GuiGraphicsExtractor g, int mx, int my, float delta, CallbackInfo ci) {
-      Screen self = (Screen)this;
+      Screen self = (Screen)(Object)this;
       Button b = PauseButton.create(self);
       if (b != null) {
          this.addRenderableWidget(b);

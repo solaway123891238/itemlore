@@ -203,7 +203,7 @@ public class LoreInspectorScreen extends Screen {
          int thumbH = Math.max(16, h * h / total);
          int thumbY = y + (int)((long)(h - thumbH) * this.scroll / (total - h));
          g.fill(x + w - 6, y, x + w, y + h, 0x80000000);
-         g.fill(x + w - 6, thumbY, x + w, thumbY + thumbH, this.dragging ? 0xFF86A8F0 : 0xFF4A6BC0);
+         g.fill(x + w - 6, thumbY, x + w, thumbY + thumbH, this.dragging ? Ui.ON : Ui.ACCENT);
       }
    }
 
